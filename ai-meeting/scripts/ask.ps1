@@ -69,7 +69,7 @@ $jobs = [ordered]@{}
 
 if ($Who -contains 'codex') {
     if (Get-Command codex -ErrorAction SilentlyContinue) {
-        $jobs.codex = Start-Job -ArgumentList $Root, $codexPrompt, "$tmp\codex.md", "$tmp\codex.log", $CodexModel, $CodexEffort -ScriptBlock {
+        $jobs.codex = Start-Job -ArgumentList $Root, $codexPrompt, (Join-Path $tmp 'codex.md'), (Join-Path $tmp 'codex.log'), $CodexModel, $CodexEffort -ScriptBlock {
             param($root, $prompt, $out, $log, $model, $effort)
             [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
             $a = @('exec', '-s', 'read-only', '--ephemeral', '--skip-git-repo-check', '--color', 'never', '-C', $root, '-o', $out)
@@ -84,7 +84,7 @@ if ($Who -contains 'codex') {
 
 if ($Who -contains 'antigravity') {
     if (Get-Command agy -ErrorAction SilentlyContinue) {
-        $jobs.antigravity = Start-Job -ArgumentList $Root, $agyPrompt, "$tmp\antigravity.md", "$tmp\antigravity.log", $AgyModel, ($TimeoutMin * 60 - 30) -ScriptBlock {
+        $jobs.antigravity = Start-Job -ArgumentList $Root, $agyPrompt, (Join-Path $tmp 'antigravity.md'), (Join-Path $tmp 'antigravity.log'), $AgyModel, ($TimeoutMin * 60 - 30) -ScriptBlock {
             param($root, $prompt, $out, $log, $model, $seconds)
             [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
             # agy 以執行當下的目錄為工作區；不在根目錄執行，工作區外的檔案會被自動拒絕。

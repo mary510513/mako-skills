@@ -28,6 +28,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, openSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { killTree } from './kill-tree.mjs'
 
 const argv = process.argv.slice(2)
 const cmd = argv[0]
@@ -118,10 +119,7 @@ if (cmd === 'status') {
 if (cmd === 'stop') {
   const pid = (read('pid') ?? '').trim()
   writeFileSync(f('stopping'), String(Date.now()))
-  if (pid) {
-    if (process.platform === 'win32') spawnSync('taskkill', ['/PID', pid, '/T', '/F'], { windowsHide: true })
-    else try { process.kill(-Number(pid), 'SIGKILL') } catch { try { process.kill(Number(pid), 'SIGKILL') } catch {} }
-  }
+  if (pid) killTree(pid)
   if (!existsSync(f('exit'))) writeFileSync(f('exit'), 'stopped')
   print({ stopped: true, pid, ...snapshot() })
 }

@@ -19,12 +19,37 @@
 
 標「自製」的開發流程 skill，在 2026-12 整理時比較過 [mattpocock/skills](https://github.com/mattpocock/skills) 和 [obra/superpowers](https://github.com/obra/superpowers) 的做法。兩者都是 MIT 授權，授權全文在 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
 
-## 安裝到另一台電腦
+## 需要的環境
 
-`~/.claude/skills` 還不存在時：
+| 工具 | 用在哪裡 | 沒有的話 |
+| --- | --- | --- |
+| Claude Code、git、Node.js（目前用 24）、bash | 全部的流程與腳本 | 開發流程 skill 不能用 |
+| Codex CLI（目前用 0.173.0），先執行 `codex login` | 審查計畫、獨立驗證、ai-meeting | 驗證改由 Antigravity，再不行由另一個 Claude 模型做 |
+| Antigravity CLI `agy`（目前用 1.5.25），要先登入 | 寫程式、備援驗證、ai-meeting | 程式改由 Claude 寫 |
+| PowerShell 7（`pwsh`） | ai-meeting 的腳本；專案自己的 `.ps1` 腳本 | ai-meeting 不能問 Codex 和 Antigravity |
+
+## 安裝到另一台電腦（macOS、Linux、Windows 都一樣）
+
+`~/.claude/skills` 可能已經存在（裡面有 app 同步的 `synced/`），所以在原資料夾接上 repo，不用 `git clone`。Windows 請在 Git Bash 執行。
 
 ```sh
-git clone git@github.com:mary510513/mako-skills.git ~/.claude/skills
+mkdir -p ~/.claude/skills && cd ~/.claude/skills
+git init -b main
+git remote add origin git@github.com:mary510513/mako-skills.git
+git pull origin main
+git branch -u origin/main
 ```
+
+如果 `git pull` 說有檔案會被覆蓋，代表那台電腦已有同名的 skill：先把它移到別處再重跑，不要強制覆蓋。
+
+裝完後確認工具都在：
+
+```sh
+node -v; codex login status; node ~/.claude/skills/phase-dev-runner/scripts/agy-run.mjs check; pwsh -v
+```
+
+- 開工前先 `git pull`，改完 skill 就 commit 並 push，兩台電腦才會一致。
+- Mac 跑長時間的流程時要避免睡眠，例如另開終端機執行 `caffeinate -i`。
+- 登入狀態、`~/.claude/settings.json`、`~/.claude/CLAUDE.md` 和 hook 不在這個 repo，每台電腦要各自設定。
 
 `synced/` 是 Claude app 自動同步的 Anthropic skill，不放進這個 repo。

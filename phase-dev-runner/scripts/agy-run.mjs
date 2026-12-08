@@ -40,10 +40,11 @@
 
 import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { killTree } from './kill-tree.mjs'
 
 export const DEFAULTS = { review: 'gemini-4-carbon-medium', code: 'gemini-4-neon-high', verify: 'gemini-4-carbon-high' }
 // When the model's quota runs out, review and code retry once on this model, which Antigravity
@@ -201,10 +202,7 @@ function runAgy(args, cwd, capMs, stallMs, activity) {
       if (lines.length) lastLine = lines[lines.length - 1].slice(0, 300)
     })
     child.stderr.on('data', (d) => { stderr += d; note(d) })
-    const kill = () => {
-      if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true })
-      else child.kill('SIGKILL')
-    }
+    const kill = () => killTree(child.pid)
     const timer = setInterval(() => {
       const now = Date.now()
       if (now - started > capMs) { timedOut = true; clearInterval(timer); kill() }
@@ -310,7 +308,8 @@ async function run(role, a) {
   print({ ok: true, ...base, conversation_id: out.conversation_id, result: out.structured_output, usage: out.usage, duration_seconds: out.duration_seconds }, 0)
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// realpath: node resolves import.meta.url through links, so a linked skills folder would not match.
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   let a
   try { a = parseArgs(process.argv.slice(2)) } catch (e) { bad(e.message) }
   const cmd = a._[0]

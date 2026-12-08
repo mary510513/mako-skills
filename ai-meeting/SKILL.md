@@ -74,8 +74,10 @@ disable-model-invocation: true
 每場會議開始前重查一次，不要沿用上一場或腳本裡的預設值。
 
 ```powershell
-& "$HOME\.claude\skills\ai-meeting\scripts\models.ps1"
+& "$HOME/.claude/skills/ai-meeting/scripts/models.ps1"
 ```
+
+macOS 和 Linux 沒有 PowerShell 工具時，這一節和後面的腳本都改用 Bash 工具執行 `pwsh -NoProfile -File ~/.claude/skills/ai-meeting/scripts/<腳本>`，參數相同（需要 PowerShell 7）。路徑一律用 `/`，包括提問單裡的。
 
 它列出這個帳號當下能用的模型。怎麼挑：
 
@@ -121,7 +123,7 @@ Codex 每次執行都是新的對話，前一輪讀過的文件不會記得；xh
    - Codex 與 Antigravity：用隨附的腳本，背景執行（`run_in_background`），結束時會通知你，不要輪詢。
 
      ```powershell
-     & "$HOME\.claude\skills\ai-meeting\scripts\ask.ps1" -Root "<根目錄>" -Brief "<提問單路徑>" -OutDir "<會議資料夾>\原始回覆" -Tag 1 -CodexModel "<代號>" -CodexEffort xhigh -AgyModel "<代號>"
+     & "$HOME/.claude/skills/ai-meeting/scripts/ask.ps1" -Root "<根目錄>" -Brief "<提問單路徑>" -OutDir "<會議資料夾>/原始回覆" -Tag 1 -CodexModel "<代號>" -CodexEffort xhigh -AgyModel "<代號>"
      ```
 
      `-Tag` 是輪次（1、2、3），回覆存成 `<Tag>_codex.md`、`<Tag>_antigravity.md`。第二、三輪把 `-CodexEffort` 改成 `high`。

@@ -1,2 +1,2 @@
-# Keep every file byte for byte.
-* -text
+# LF everywhere: bash on macOS and Linux cannot run a script with CRLF line endings.
+* text=auto eol=lf
