@@ -176,6 +176,12 @@ const UNSTABLE =
   `A test that failed in one run and passed in another at the same commit is unstable, also when its failure was a test worker that crashed or timed out while starting. Read its failure: if it shows a defect in the product code, such as a race a user can hit, that defect is a problem. ` +
   `Otherwise it is a followup naming the test and the failure, neither a problem nor a reason to fail a contract. A test that fails in both runs, or that passed in no run, is not unstable. `
 
+// Without a limit on the conditions, a verifier can always find one more edge case.
+const CONDITIONS =
+  `Judge the product under the conditions it is meant for: those the documents describe, and what ordinary use brings, such as a slow or lost response, a reload, a double click, or the next person arriving at once. ` +
+  `A defect that appears only under a condition no document mentions and ordinary use does not bring (a setting far beyond any sensible value, a volume far beyond the planned scale, a second tab on a device meant to show one screen) is a followup that names the condition, neither a problem nor a reason to fail a contract. ` +
+  `It is still a problem when it permanently loses or falsifies data, records an action under the wrong person, or opens a security or permission hole; for security, assume a hostile user. `
+
 // What every verifier is asked to do, whoever it is.
 const verifyTask = (stage, commit, rulings, checks, ctx) =>
   `Independently verify stage ${stage} of the plan ${args.plan}${commit ? `, built up to commit ${commit}` : ''}. Another agent built it; do not trust its run record. ` +
@@ -188,6 +194,7 @@ const verifyTask = (stage, commit, rulings, checks, ctx) =>
   `(c) a functional defect in the stage's changes: lost or wrong data, a false result shown to the user, an operation the user cannot complete, a security or permission hole; ` +
   `(d) a regression, a change outside the stage's Allowed Scope, or a broken project instruction (an instruction that only points to a document, such as "the spec is the authority" or "for UI read X", does not make that document a contract of this stage). ` +
   `Everything else goes in followups, one line each with its source: in particular a clause of a general guideline (style, layout, interaction, accessibility) that no contract of the stage cites. A general line such as "styles follow document X" does not make all of X a contract. Do not report a test you would merely have written differently at all. ` +
+  CONDITIONS +
   `A value the spec marks as the user's to decide must not be invented by the stage: that is a problem. A style or technical value the spec merely leaves open is the builder's to choose and record in the run record. ` +
   (checks && checks.ok
     ? `The workflow itself (not the agent that built the stage) has just run the stage's validation commands and the project's full test command in this repo at this commit, one at a time. Their results: ${JSON.stringify(checks.commands)}. ` +
@@ -411,24 +418,27 @@ const briefAgent = (stage, repoDir) => agent(
 // After several rejected verifications the cause is often not the code. An independent agent
 // reads the whole history and says where the fault lies. It changes nothing: the coordinator
 // amends the spec, so a run cannot loosen its own criteria.
-const reviewSpec = (stage, rejections) => agent(
+const reviewSpec = (stage, rejections, approach) => agent(
   `Stage ${stage} of ${args.plan} in repo ${args.repo} has been rejected by independent verification ${rejections.length} times. You took no part in building or verifying it. Decide where the fault lies. Change nothing in the repo.\n` +
   `Read the project's instruction files, the stage's Stage Plan row, its Phase Spec section, the global criteria it lists, and the parts of other documents the problems cite; read code only where a problem depends on it. ` +
   `The problems of each rejection, oldest first: ${JSON.stringify(rejections)}\n` +
+  (approach ? `The approach the repairs were last told to follow: ${approach}\nSay whether it worked; do not repeat one that did not.\n` : '') +
+  CONDITIONS + `\n` +
   `Return one outcome:\n` +
-  `- spec_wrong: the plan, Phase Spec, or a design document contradicts itself or another, omits something, is too vague to verify, or asks of this stage what belongs elsewhere (for example a whole guideline checked in one early stage). Put each change to make in amendments: the file and line, the text now, the new text, and why no user requirement changes.\n` +
+  `- spec_wrong: the plan, Phase Spec, or a design document contradicts itself or another, omits something, is too vague to verify, or asks of this stage what belongs elsewhere (for example a whole guideline checked in one early stage). When repairs keep meeting new edge cases because the spec sets no limit (the range of a setting, how many tabs or devices at once), the missing limit is the omission: choose a sensible one. Put each change to make in amendments: the file and line, the text now, the new text, and why no user requirement changes.\n` +
   `- requirement: settling it would change what the system must do for its users, or a decision recorded as the user's. Only the user can decide: put the question and the options in detail.\n` +
   `- verifier_overreach: the spec is sound, but problems were reported that no criterion of this stage asks for.\n` +
   `- implementation: the spec is sound and the problems are real. Say in approach whether the problems are shrinking; if they are not, name the root cause in the code and a different way to fix it, not another list of patches. When the same rule keeps failing in one place after another, in this stage or in the code of earlier stages, the root cause is usually that each place implements the rule by hand: name the one shared mechanism that should own it and every place that should move onto it.\n` +
   `The user owns the requirements; the spec was written by AI and may be wrong. But never call the spec wrong only because it is hard to meet. ` +
-  `For verifier_overreach and implementation, put in problems those of the last rejection that still must be fixed in this stage, and in followups those that need not be. A problem that loses or falsifies data, blocks an operation, or opens a security hole always must be fixed. Use [] or "" for a field that does not apply.`,
+  `For verifier_overreach and implementation, put in problems those of the last rejection that still must be fixed in this stage, and in followups those that need not be. A problem that loses or falsifies data or opens a security hole always must be fixed, and so must one that blocks an operation under the conditions above. Use [] or "" for a field that does not apply.`,
   { label: `spec-review:${stage}`, phase: 'Stages', schema: REVIEW, model: BUILD_MODEL, effort: VERIFY_EFFORT },
 )
 
 // Verify a committed stage, repair it while the verdict is rejected, then mark it Complete.
 // Rejections are counted over the stage's whole life: `past` (args.history) carries them
-// from earlier runs, and every entry returns them in `history`. At SPEC_REVIEW_AT rejections the
-// spec is reviewed, once per count; at MAX_REJECTIONS the stage stops. A verifier that could not
+// from earlier runs, and every entry returns them in `history`. After every
+// SPEC_REVIEW_AT rejections the spec is reviewed (`reviewed` holds the count at the last review);
+// at MAX_REJECTIONS the stage stops, unless the review due then leaves nothing to repair. A verifier that could not
 // run does not count. Status 'passed' means the stage is Complete. `side` marks a stage built
 // beside others: its repair checks only its Depends On stages, and a repair that finds the fix
 // lies outside the stage (another stage's code or criterion) goes to the acceptance analyst.
@@ -437,7 +447,7 @@ const SPEC_REVIEW_AT = Math.max(1, args.specReviewAt ?? 3)
 const check = async (stage, built, rulings, side, past = {}) => {
   const history = {
     rejections: [...(past.rejections ?? [])],
-    reviewed: past.reviewed ?? false,
+    reviewed: past.reviewed === true ? SPEC_REVIEW_AT : Number(past.reviewed ?? 0), // older histories hold true or false
     reset: past.reset ?? false,
     open: past.open ?? [],
     approach: past.approach ?? '',
@@ -465,12 +475,12 @@ const checkLoop = async (stage, built, rulings, side, history) => {
     history.open = problems
     const count = history.rejections.length
     log(`${stage}: verification rejected, ${count} of at most ${MAX_REJECTIONS}`)
-    if (count >= MAX_REJECTIONS) return { stage, status: 'rejected', run: built, verdict, gaps: problems, ...extra }
-    if (count >= SPEC_REVIEW_AT && !history.reviewed) {
+    let review = null
+    if (count - history.reviewed >= SPEC_REVIEW_AT) {
       log(`${stage}: rejected ${count} times, reviewing the spec`)
-      const review = await reviewSpec(stage, history.rejections)
+      review = await reviewSpec(stage, history.rejections, history.approach)
       // No result: repair as usual; the next rejection asks for the review again.
-      if (review) history.reviewed = true
+      if (review) history.reviewed = count
       else log(`${stage}: the spec review returned no result`)
       if (review?.outcome === 'requirement') return { stage, status: 'requirement_conflict', run: built, verdict, review, detail: review.detail, ...extra }
       // The count restarts once per stage; a second wrong spec goes to the user.
@@ -484,6 +494,7 @@ const checkLoop = async (stage, built, rulings, side, history) => {
         history.followups = [...new Set([...history.followups, ...review.followups])]
       }
     }
+    if (count >= MAX_REJECTIONS && !(review && problems.length === 0)) return { stage, status: 'rejected', run: built, verdict, ...(review ? { review } : {}), gaps: problems, ...extra }
     // Nothing left to repair after the review: verify again with its exclusions.
     if (problems.length === 0) {
       verdict = await judge()

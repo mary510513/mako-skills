@@ -4,7 +4,7 @@ For the main session. Section names such as Preflight, Gap Scan, Who settles a g
 
 ## Save the History First
 
-After every run, write each entry's `history` under its stage id to `<briefDir>/verification-history.json`, and remove a stage that passed. To restart a count, set the entry to `{ rejections: [], reviewed: false, reset: true, open: <the gaps that still hold>, approach: <as returned>, excluded: [], followups: <as returned, plus gaps a correction moved elsewhere> }`. When a run was cut off before returning, rebuild the count from the verdicts in its `journal.jsonl`.
+After every run, write each entry's `history` under its stage id to `<briefDir>/verification-history.json`, and remove a stage that passed. To restart a count, set the entry to `{ rejections: [], reviewed: 0, reset: true, open: <the gaps that still hold>, approach: <as returned>, excluded: [], followups: <as returned, plus gaps a correction moved elsewhere> }`. When a run was cut off before returning, rebuild the count from the verdicts in its `journal.jsonl`.
 
 ## Handle the Result
 
@@ -15,7 +15,7 @@ After every run, write each entry's `history` under its stage id to `<briefDir>/
   3. Re-check each gap's owner with the test in Gap Scan; a missing field for written behavior, or a limit with a common practice, is not the user's to decide. `requirements` goes to the user, each with its quotes and the options. Settle the others yourself (see Who settles a gap).
   4. If nothing is left for the user, continue with the run without waiting. Otherwise wait for their decisions, update the documents, and start the run again. Either way only briefs whose cited lines changed are rewritten, and a later stage's brief is checked again when that stage starts.
 - If `stoppedAt` is set, handle the status, and tell the user the stage, the reason, and the evidence. Do not start later stages before that stage passes.
-  - `rejected`: set the stage to `Failed` in the plan. Show the user how the rejections went and, when there is one, the `review`.
+  - `rejected`: set the stage to `Failed` in the plan. Show the user how the rejections went and, when there is one, the `review`. Settle the limits the spec leaves open yourself (see Who settles a gap); ask the user only whether to continue, and any question about what the system must do.
   - `spec_wrong`: the review found the spec at fault. Check each entry of `review.amendments` against its sources yourself. Settle it (see Who settles a gap), restart the count, and rerun without waiting, with the stage in `awaiting`, or built again if the change needs new work.
   - `verifier_unavailable`: Codex, Antigravity, and the fallback Claude agent all failed (their reasons are in the verdict's `problems`). Leave the stage at `Awaiting Verification`. Its work is committed but unverified. Tell the user to fix Codex or Antigravity and rerun; Preflight passes the stage in `awaiting`, so the rerun verifies it first.
   - `verifier_worktree_changed`: the verifier named in the verdict modified the repo during verification. Show its change listing and leave everything as it is: never revert, clean, or commit those changes, and do not run Antigravity's restore. The user decides what happens to them.
