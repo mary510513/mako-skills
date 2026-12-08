@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Phased Automation Runner
 
+**Every time a run returns, stops, or is cut off, read [references/after-run.md](references/after-run.md) in full before you do anything with the result**, also when you read it earlier in this session: a compacted conversation loses it.
+
 Run a staged plan as one Workflow. Stages run in dependency order and each is independently verified; a stage starts only after the stages it depends on pass. Independent stages whose Allowed Scope does not overlap are built side by side, each in its own git worktree, then merged into the plan's branch one at a time. Any stage that does not pass stops the run.
 
 Claude implements each stage (via `phase-dev-runner`, which also has Codex review the plan, and by default has Antigravity write the code under Claude's direction), and an independent verifier decides whether the stage passes. The verifier is Codex, in the `auto` mode of `codex-check.sh` (`codex exec --approve-for-me`): it starts from the workflow's own run of the validation, reruns what it doubts, reviews the diff, and decides what to check; Claude only passes its verdict along.
@@ -20,7 +22,7 @@ A stage the runner completes in this workflow is committed with status `Awaiting
 
 ## When The User Is Needed
 
-The run resolves everything else itself: merge conflicts, negotiated interfaces, acceptance rulings (listed to the user at the end), and repairs of a rejected stage. It waits for the user only here; the details are in Preflight and After It Returns.
+The run resolves everything else itself: merge conflicts, negotiated interfaces, acceptance rulings (listed to the user at the end), and repairs of a rejected stage. It waits for the user only here; the details are in Preflight and `references/after-run.md`.
 
 **Who settles a gap.** The user owns the requirements: what the system must do for its users, and every decision recorded as theirs. The plan, the Phase Spec, and the design documents were written by AI: when one is wrong, incomplete, or out of order and no requirement changes, you (the main session, never an agent inside the run) correct it following the project's rules, commit, rerun, and tell the user afterwards. A project rule that gives such a decision to the user wins. Never loosen a criterion only because it is hard to meet. This applies to every gap below, whether the scan, a builder, or a spec review found it.
 
@@ -37,6 +39,12 @@ The run resolves everything else itself: merge conflicts, negotiated interfaces,
 | Every stage passed | Whether to merge the plan's branch. Pushing is always the user's. |
 
 Claude handles `verifier_bad_args` and `mark_failed` itself; `not_merged` and `awaiting_verification` only wait for the next run. Neither Codex nor Antigravity being unavailable stops the run: Claude writes the code when Antigravity cannot, a fallback verifier steps in when Codex cannot, and the end report lists both.
+
+## Limits
+
+Do not run two plans at once in one worktree. Do not skip verification or the final integration stage to save time. Do not change the verifier order (Codex, Antigravity, a Claude agent on another model), use a fallback while the verifier before it can run, or override a verdict; only the spec review of the Rejection Count may set a reported problem aside. No agent inside a run changes a stage contract: a contract problem stops the run, and you settle it between runs. The one exception is a ruling made while merging side-by-side stages (a negotiated interface, or an acceptance criterion corrected against its requirement): it is recorded with the requirement it cites, the verifier checks it, and the user sees it at the end.
+
+Never push; pushing to a remote is the user's responsibility. Never merge anything yourself: stage branches are merged only by the workflow, and never after a stopped run. The plan's branch is merged once, after every stage passes, and only when the user asks. Do not deploy unless asked.
 
 ## Preflight
 
@@ -122,42 +130,4 @@ Rejected verifications are counted over a stage's whole life, across runs and se
 - A corrected spec restarts the count, once per stage. After a `rejected` stop, only the user can allow more attempts. If they give a number, keep the history and run that stage alone with `maxRejections` raised by it; otherwise their decision restarts the count.
 - Once the user has allowed more attempts, and the review or the rejections point to a missing shared mechanism, build it before verifying again: run `phase-dev-runner` as a repair run on that stage with the open gaps and the approach, then rerun with the stage in `awaiting`. Add the mechanism to the stage's Produces, so later stages use it.
 
-After every run, write each entry's `history` under its stage id to `<briefDir>/verification-history.json`, and remove a stage that passed. To restart a count, set the entry to `{ rejections: [], reviewed: false, reset: true, open: <the gaps that still hold>, approach: <as returned>, excluded: [], followups: <as returned, plus gaps a correction moved elsewhere> }`. When a run was cut off before returning, rebuild the count from the verdicts in its `journal.jsonl`. Never drop or shorten a history to get more attempts.
-
-## After It Returns
-
-- Check the result yourself against the plan and git log. Do not repeat the workflow's claims unverified.
-- If the result has `scan` and `results` is empty, nothing was built. Change no plan status for it. Then:
-  1. Check each reported gap against the quoted sources yourself and drop any the sources settle.
-  2. Merge gaps that share one root cause across stages (one missing table, one missing way to create records) into a single item listing every stage it affects.
-  3. Re-check each gap's owner with the test in Gap Scan; a missing field for written behavior, or a limit with a common practice, is not the user's to decide. `requirements` goes to the user, each with its quotes and the options. Settle the others yourself (see Who settles a gap).
-  4. If nothing is left for the user, continue with the run without waiting. Otherwise wait for their decisions, update the documents, and start the run again. Either way only briefs whose cited lines changed are rewritten, and a later stage's brief is checked again when that stage starts.
-- If `stoppedAt` is set, handle the status, and tell the user the stage, the reason, and the evidence. Do not start later stages before that stage passes.
-  - `rejected`: set the stage to `Failed` in the plan. Show the user how the rejections went and, when there is one, the `review`.
-  - `spec_wrong`: the review found the spec at fault. Check each entry of `review.amendments` against its sources yourself. Settle it (see Who settles a gap), restart the count, and rerun without waiting, with the stage in `awaiting`, or built again if the change needs new work.
-  - `verifier_unavailable`: Codex, Antigravity, and the fallback Claude agent all failed (their reasons are in the verdict's `problems`). Leave the stage at `Awaiting Verification`. Its work is committed but unverified. Tell the user to fix Codex or Antigravity and rerun; Preflight passes the stage in `awaiting`, so the rerun verifies it first.
-  - `verifier_worktree_changed`: the verifier named in the verdict modified the repo during verification. Show its change listing and leave everything as it is: never revert, clean, or commit those changes, and do not run Antigravity's restore. The user decides what happens to them.
-  - `verifier_bad_args`: the check was invoked wrongly. Fix the invocation and rerun with the stage in `awaiting`.
-  - `mark_failed`: the stage passed verification at `verifiedCommit` but its status update did not commit. Confirm the verdict, then mark it `Complete` and commit that change yourself.
-  - `stopped`: the runner, building or repairing, closed the stage as something other than `completed`, or returned nothing (`run` is empty: check git status, then rerun). For a `critical_gap`, settle it (see Who settles a gap), set the status back, and rerun; a stage whose code is already committed goes back to `Awaiting Verification` and is passed in `awaiting`. For `blocked`, `critical_gap`, or `failed`, the plan status and run record say why. For `skipped` (unexpected worktree changes), the status is unchanged and only the run's `summary` says why. In a side-by-side round, the run record was committed on the stage's branch (`worktree` in its entry): bring just that file onto the plan's branch (`git checkout <stage branch> -- <run record path>`), set the stage's status in the plan to match, and commit both.
-  - `requirement_conflict`: the requirements do not decide the conflict, or contradict each other, or the spec review (`review`) found a question only the user can settle. Show the user the question and quotes from `detail` and set the stage to `Critical Gap`. With a `review`, the stage's code is committed on the plan's branch: after the decision, rerun it as for `spec_wrong`. Otherwise its branch and worktree stay for inspection, and the rerun builds the stage again once they are removed (see Preflight).
-  - `external_interface`: merging the stage would change an external interface beyond the Stage Plan's External Interfaces table. Show the user what would change; their decision goes into that table before a rerun. Set the stage to `Critical Gap`.
-  - `interface_disputed`: the negotiated interface was merged, but the checker rejected it twice. Show the user the checker's problems in `detail` and the merge at `mergeCommit`; the stage stays `Awaiting Verification` until they decide.
-  - `merge_failed`: the merge could not be resolved, or an agent returned nothing. Inspect `detail`, the git log, and `git status` before anything else, and set the stage to `Failed`.
-  - `merge_denied`: the user declined the git guard's prompt for the merge. The stage itself is fine: leave its status as it is, keep its branch, and ask the user whether to approve the merge in a rerun or run that stage again one at a time.
-  - `not_merged`: the stage was built, but an earlier merge in its round left the main worktree dirty, so it was not merged. Its status is unchanged; its branch and worktree hold the work.
-  - `awaiting_verification`: the stage merged in the same round as the stopped one but was not verified. It stays `Awaiting Verification`; the rerun passes it in `awaiting`, with its `rulings` in `awaitingRulings`.
-  - An entry with `dirtyWorktree` means the main worktree was left with a merge in progress or changed files. Show the user that git status, and change nothing until they decide.
-- List every entry in `rulings` to the user, grouped by kind, with the requirement each cites: merge resolutions, negotiated interfaces, and acceptance rulings (which criterion was corrected, or which code was fixed). Rulings marked `superseded` were replaced by a later version; list them separately. They are also in `<plan>-rulings.md`.
-- List every stage verified by a fallback (its entry's `verifier` is not Codex), with why each verifier before it could not run (`fallbackFrom`), and every stage whose run record says a Codex review gate was done by a fallback or skipped.
-- List every stage whose code Claude wrote instead of Antigravity, with the reason from its run record's Code Writer section. For a `missing` model, tell the user to update the Stage Plan's `Code writer` line.
-- If `notes` reports worktrees that could not be prepared, show the reason and any `leftover` worktrees; remove those only when the user agrees.
-- To continue after the user resolves it, start a new run with the remaining stages. Plan statuses are the source of truth for what is done. Within the same session, `resumeFromRunId` can replay finished agents after a kill or an edit. After a crash or a kill, first check `git status` and that the services the tests need are running. Uncommitted changes inside the interrupted stage's Allowed Scope, made during the run, are that agent's unfinished work: `git stash push -u -m "<stage> interrupted"`, then resume. Any other change is the user's: ask.
-- Before the run reaches a stage meant to gather them (for example a UI consistency stage), or the integration stage, read the plan's Follow-ups section: add to that stage's contract those worth doing in this plan. Report the rest to the user at the end.
-- If every stage passed, report the integration and regression evidence, and list each stage's verified commit, status commit, and run record. Confirm that `git worktree list` shows no stage worktree left behind.
-- When the run needed repairs, stopped, or took far longer than expected, tell the user they can run `/retro` on it to find what to change before the next plan.
-- Never push; pushing to a remote is the user's responsibility. Never merge anything yourself: stage branches are merged only by the workflow, and never after a stopped run. The plan's branch is merged once, after every stage passes, and only when the user asks. Do not deploy unless asked.
-
-## Limits
-
-Do not run two plans at once in one worktree. Do not skip verification or the final integration stage to save time. Do not change the verifier order (Codex, Antigravity, a Claude agent on another model), use a fallback while the verifier before it can run, or override a verdict; only the spec review of the Rejection Count may set a reported problem aside. No agent inside a run changes a stage contract: a contract problem stops the run, and you settle it between runs. The one exception is a ruling made while merging side-by-side stages (a negotiated interface, or an acceptance criterion corrected against its requirement): it is recorded with the requirement it cites, the verifier checks it, and the user sees it at the end.
+`references/after-run.md` says how to save a history and restart a count. Never drop or shorten a history to get more attempts.
