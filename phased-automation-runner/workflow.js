@@ -559,7 +559,8 @@ const runAlone = async (stage) => {
 // ---- Several stages side by side, each in its own worktree --------------------------------
 
 const safe = (id) => id.replace(/[^A-Za-z0-9._-]/g, '-')
-const normPath = (p) => p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/?\*.*$/, '').replace(/\/$/, '').toLowerCase()
+// A path with * counts as the folder that holds the first part with *: src/user*.ts is src.
+const normPath = (p) => p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/[^/]*\*.*$/, '').replace(/\/$/, '').toLowerCase()
 const scopeOf = (id) => (graph?.[id]?.scope ?? []).map(normPath)
 // Same rule as check-stage-plan.mjs: equal paths, one inside the other, or the whole repo.
 // A stage with no Allowed Scope may touch anything, so it overlaps every stage.

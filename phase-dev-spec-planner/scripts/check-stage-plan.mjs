@@ -20,7 +20,8 @@ const warn = (msg) => problems.push(`WARN  ${msg}`)
 
 // --- markdown helpers ---------------------------------------------------------------
 const clean = (s) => s.replace(/`/g, '').trim()
-const cells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim())
+// A pipe inside a cell is written \|, as in any Markdown table.
+const cells = (line) => line.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, '|').trim())
 const isEmpty = (c) => c === '' || /^(-|—|tbd|todo|\?)$/i.test(c)
 // Table under the first heading matching `heading`, as an array of { column: value }.
 function table(heading) {
@@ -188,7 +189,8 @@ const ancestors = (id, seen = new Set()) => {
   for (const d of deps.get(id) ?? []) if (!seen.has(d)) { seen.add(d); ancestors(d, seen) }
   return seen
 }
-const scopeOf = (r) => list(r['allowed scope'] ?? '').map((p) => p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/?\*.*$/, '').replace(/\/$/, '').toLowerCase())
+// A path with * counts as the folder that holds the first part with *: src/user*.ts is src.
+const scopeOf = (r) => list(r['allowed scope'] ?? '').map((p) => p.replace(/\\/g, '/').replace(/^\.\//, '').replace(/[^/]*\*.*$/, '').replace(/\/$/, '').toLowerCase())
 const overlap = (a, b) => {
   const hits = []
   for (const x of a) for (const y of b) {

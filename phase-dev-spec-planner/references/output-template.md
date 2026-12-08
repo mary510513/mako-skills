@@ -35,6 +35,7 @@ Code writer: who writes the stages' code. `antigravity` (the default, also when 
 External Interfaces table (rules in SKILL.md): one row per existing interface the plan touches, named exactly as stages write it after `external:` in Consumes. Change is `none`, `compatible`, or `breaking: <how existing users keep working>`. Decision holds the user's decision and its date; it may be empty only for `none` and `compatible`.
 
 Rules for the Stages table:
+- Write a pipe inside a cell as `\|` (for example `Order \| null`); a bare one starts a new column.
 - Rows are in dependency order; that order is the build order. The last stage is integration and regression.
 - Stage, Status, Goal, and Depends On are filled when the phase is divided. Every other column must be filled before the stage runs.
 - Spec: the Phase Spec path and the stage id, written as `<path> § Stage <id>` (not a heading anchor, which breaks when the goal text changes). The runner reads that section for the assertions behind the Acceptance IDs and for the spec parts the stage implements.
