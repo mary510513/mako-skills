@@ -424,6 +424,9 @@ const reviewSpec = (stage, rejections, approach) => agent(
   `The problems of each rejection, oldest first: ${JSON.stringify(rejections)}\n` +
   (approach ? `The approach the repairs were last told to follow: ${approach}\nSay whether it worked; do not repeat one that did not.\n` : '') +
   CONDITIONS + `\n` +
+  `First trace the mechanism most problems sit in (a session, a timeout, a cache, a queue) back to the user's own words: recorded user decisions and quotes, not a design document AI wrote, however many documents repeat it. ` +
+  `When the user never asked for it and it changes how people work with the system, the outcome is requirement, even if every problem is a real code defect: in detail, describe in plain words what a person does step by step today, the simplest way that would meet what the user did say, and ask which they want. ` +
+  `When nobody using the system would notice the simpler way, the outcome is spec_wrong, with amendments that remove the mechanism. Keep a mechanism that safety, data integrity, or the user's words need.\n` +
   `Return one outcome:\n` +
   `- spec_wrong: the plan, Phase Spec, or a design document contradicts itself or another, omits something, is too vague to verify, or asks of this stage what belongs elsewhere (for example a whole guideline checked in one early stage). When repairs keep meeting new edge cases because the spec sets no limit (the range of a setting, how many tabs or devices at once), the missing limit is the omission: choose a sensible one. Put each change to make in amendments: the file and line, the text now, the new text, and why no user requirement changes.\n` +
   `- requirement: settling it would change what the system must do for its users, or a decision recorded as the user's. Only the user can decide: put the question and the options in detail.\n` +

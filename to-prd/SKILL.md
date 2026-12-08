@@ -7,6 +7,8 @@ Ask the user whenever something about the requirement is unclear. If the user se
 
 Never present a guess as a requirement. Mark assumptions as assumptions, and list anything undecided in Further Notes.
 
+A behavior you designed yourself is an assumption too, even when it seems the obvious way to meet a requirement: who has to log in and when, how long something stays active, what times out, what happens when two people use one device. Before you finalize the PRD, walk the user through each one that changes how people work, as what a person does step by step, and ask whether that is what they want. Record the answer in the user's words.
+
 The PRD covers what the product should do. Rough module ideas are fine when they help explain a feature, but modularization, test scope, and stage division belong to `phase-dev-spec-planner`.
 
 ## Process

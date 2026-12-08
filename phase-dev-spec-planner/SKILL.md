@@ -79,6 +79,7 @@ Stages that use an external interface write it as `external: <name>` in Consumes
 - Read the project's instruction files (such as AGENTS.md or CLAUDE.md) first, and carry their required gates into the acceptance criteria.
 - When docs and code disagree, say so. Do not silently pick one.
 - If an open question would change this phase's scope or contract, ask before finalizing. Leave open only what does not block this phase.
+- Prefer the simplest mechanism that meets the requirement. One that keeps state between a person's actions (a session, a timeout, a lock, a draft) and that the user never asked for is a design choice, even if a design document already describes it: before finalizing, tell the user what it makes people do, step by step, beside the simpler way, and record their decision.
 - Omit sections that do not apply and say why in one line.
 - Save where the project's documentation rules say; if it has none, ask.
 
