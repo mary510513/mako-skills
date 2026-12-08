@@ -30,8 +30,8 @@ param(
     # 模型。主持人每場會議前用 models.ps1 查出當時最強的模型，明確傳進來；
     # 下面的預設值只是 2026-11-27 當天查到的最強模型，會過時。給空字串就用各 CLI 自己設定的預設模型。
     [string]$CodexModel = 'gpt-6.2-astra',
-    # 第一輪用 xhigh；第二、三輪由主持人傳 high（見 SKILL.md「各輪的思考強度」）。
-    [string]$CodexEffort = 'xhigh',
+    # 只有完整版的第一輪由主持人傳 xhigh（見 SKILL.md「各輪的思考強度」）。
+    [string]$CodexEffort = 'high',
     [string]$AgyModel = 'gemini-4-neon-xhigh',
     # 每一方最多等幾分鐘。
     [int]$TimeoutMin = 30
