@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "properties": {
+    "concerns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "test": { "type": "string", "description": "test file and test name or line; for missing_test, the spec case with no test" },
+          "kind": { "type": "string", "enum": ["contradicts_spec", "missing_test", "infeasible", "unclear"] },
+          "cites": { "type": "string", "description": "the exact requirement or spec text, quoted, with its file" },
+          "detail": { "type": "string" }
+        },
+        "required": ["test", "kind", "cites", "detail"]
+      }
+    },
+    "summary": { "type": "string" }
+  },
+  "required": ["concerns", "summary"]
+}
