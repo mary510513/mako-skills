@@ -32,6 +32,11 @@ const BRIEF_FRESH = '~/.claude/skills/phased-automation-runner/scripts/brief-fre
 const CODEX_SCHEMA ='~/.claude/skills/phased-automation-runner/codex-verdict.schema.json'
 const AGY_RUN = '~/.claude/skills/phase-dev-runner/scripts/agy-run.mjs'
 const BG_RUN = '~/.claude/skills/phase-dev-runner/scripts/bg-run.mjs'
+// A workflow agent that ends its turn to wait for a background notice is made to return at once,
+// so its run closes as failed with the work uncommitted.
+const LONG_RUN =
+  `A command that may take over 5 minutes (a full test or e2e suite): start it with \`node ${BG_RUN} start --dir <a new folder outside the repo> -- <command>\`, then call \`node ${BG_RUN} status --dir <that folder>\` (Bash timeout 600000) again and again while it answers "running". ` +
+  `Never wait with run_in_background or Monitor, and never end your turn to wait for a notice: no notice comes, and you are made to return your result at once, unfinished. `
 const CHECKS = {
   type: 'object',
   properties: {
@@ -274,7 +279,7 @@ const viaAntigravity = (stage, commit, rulings, checks, ctx) => agent(
 const viaClaude = (stage, commit, rulings, checks, ctx) => agent(
   `Codex and Antigravity cannot run, so you verify stage ${stage} of ${args.plan} in repo ${args.repo} yourself, as an independent verifier on a different model from the one that built it.\n` +
   `First record \`git rev-parse HEAD\` and \`git status --porcelain=v1 -uall\`. When you are done, record them again: if either differs, return verifier_ok false, failure "worktree_changed", passed false, contracts [], and both listings as the problem, and revert nothing. ` +
-  `Otherwise return verifier_ok true and failure "none".\n\n` + verifyTask(stage, commit, rulings, checks, ctx),
+  `Otherwise return verifier_ok true and failure "none". ` + LONG_RUN + `\n\n` + verifyTask(stage, commit, rulings, checks, ctx),
   { label: `verify-claude:${stage}`, phase: 'Stages', schema: VERDICT, model: FALLBACK_MODEL, effort: VERIFY_EFFORT },
 )
 
@@ -508,7 +513,7 @@ const checkLoop = async (stage, built, rulings, side, history) => {
     await brief(stage, args.repo)
     const repair = await agent(
       `Read ${RUNNER} and follow it in unattended mode, as a repair run (see its Repair Runs section). Stage ${stage} of ${args.plan} failed independent verification. ` +
-      briefNote(stage) +
+      briefNote(stage) + LONG_RUN +
       (side ? `It was built beside other stages, so its prerequisites are its Depends On stages only. ` : '') +
       (fixed.length ? `Earlier repairs of this stage already fixed: ${JSON.stringify(fixed)}. ` : '') +
       `Each problem breaks a rule (a requirement, an interaction rule, a validation rule): fix the rule everywhere the stage applies it, not only the place named, with a reproducing test for each place you fix. ` +
@@ -559,7 +564,7 @@ const runAlone = async (stage) => {
     log(`${stage}: building (progress: ${PROGRESS})`)
     built = await agent(
       `Read ${RUNNER} and follow it in unattended mode. Source document: ${args.plan}. Run stage ${stage} only. ` +
-      briefNote(stage) +
+      briefNote(stage) + LONG_RUN +
       `Return in contracts ${CONTRACT_IDS}.`,
       { label: `run:${stage}`, phase: 'Stages', schema: RESULT, model: BUILD_MODEL, effort: BUILD_EFFORT },
     )
@@ -620,7 +625,7 @@ const buildIn = async (stage, wt, batch) => {
 }
 const buildInAgent = (stage, wt, batch) => agent(
   `Read ${RUNNER} and follow it in Parallel Mode (see its Parallel Mode section). Source document: ${args.plan}; use its copy inside your worktree, at the same path relative to the repo root. Run stage ${stage} only. ` +
-  briefNote(stage) +
+  briefNote(stage) + LONG_RUN +
   `Your worktree is ${wt.path}, on branch ${wt.branch}: run every command there. Stages ${batch.filter((s) => s !== stage).join(', ')} are being built at the same time in other worktrees. ` +
   `Return in contracts ${CONTRACT_IDS}, and in interfaces the files of every interface another stage produces or consumes that you changed ([] if none).`,
   { label: `run:${stage}`, phase: 'Stages', schema: RESULT, model: BUILD_MODEL, effort: BUILD_EFFORT },
@@ -638,7 +643,7 @@ const start = (wt) => wt
   ? `Check that ${args.repo} is on the plan's own branch with a clean worktree (if not, return failed). Then bring the stage in with exactly \`git merge --no-ff --no-commit ${wt.branch}\`, and no other command (no pull, rebase, or cherry-pick). ` +
     `If that command is denied permission, return merge_denied. Once the merge has started, if you return anything but merged, run \`git merge --abort\` first.`
   : `The stage is already merged into the plan's branch in ${args.repo}; work there, in new commits. If you return anything but merged, first restore every file you changed so the worktree is clean.`
-const fullTests = `Run the project's full test command. A failure listed in the baseline of the merged stages' run records is not caused by the merge; fix every other failure.`
+const fullTests = `Run the project's full test command. ${LONG_RUN}A failure listed in the baseline of the merged stages' run records is not caused by the merge; fix every other failure.`
 const others = (stage, batch) => batch.filter((s) => s !== stage).join(', ')
 
 const integrate = (stage, wt, built, merged, batch) => agent(
