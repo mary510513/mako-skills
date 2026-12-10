@@ -12,6 +12,7 @@ This skill writes two documents per phase:
 
 Phase Spec: [path]
 Code writer: antigravity
+Reviewer: codex
 
 ## Global Constraints
 | ID | Constraint (exact value copied from the source) |
@@ -31,6 +32,8 @@ Code writer: antigravity
 ```
 
 Code writer: who writes the stages' code. `antigravity` (the default, also when the line is missing): Claude writes the tests and directs Antigravity to write the code (see `phase-dev-runner`'s `references/antigravity-coding.md`). Write `claude` only when the user says not to use Antigravity. Other models than the defaults can be named: `antigravity; review: <model id>; code: <model id>`.
+
+Reviewer: who reviews the plan and the diff and independently verifies each stage. `codex` (the default, also when the line is missing): Codex, falling back to Antigravity and then to a Claude agent on another model when one cannot run. Write `claude` only when the user says Codex and Antigravity cannot be used (for example both out of quota): every review and verification then goes straight to a Claude agent on a different model from the one that builds the stages, and neither Codex nor Antigravity is tried. Pair it with `Code writer: claude` when Antigravity cannot write code either.
 
 External Interfaces table (rules in SKILL.md): one row per existing interface the plan touches, named exactly as stages write it after `external:` in Consumes. Change is `none`, `compatible`, or `breaking: <how existing users keep working>`. Decision holds the user's decision and its date; it may be empty only for `none` and `compatible`.
 

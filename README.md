@@ -28,6 +28,8 @@
 | Antigravity CLI `agy`（目前用 1.5.25），要先登入 | 寫程式、備援驗證、ai-meeting | 程式改由 Claude 寫 |
 | PowerShell 7（`pwsh`） | ai-meeting 的腳本；專案自己的 `.ps1` 腳本 | ai-meeting 不能問 Codex 和 Antigravity |
 
+Codex 和 Antigravity 都不能用時（例如額度用完），在 Stage Plan 寫 `Reviewer: claude` 和 `Code writer: claude`：計畫審查、diff 審查和每個階段的獨立驗證，都直接交給另一個 Claude 模型，不再先試 Codex 和 Antigravity；程式由 Claude 寫。
+
 ## 安裝到另一台電腦（macOS、Linux、Windows 都一樣）
 
 `~/.claude/skills` 可能已經存在（裡面有 app 同步的 `synced/`），所以在原資料夾接上 repo，不用 `git clone`。Windows 請在 Git Bash 執行。

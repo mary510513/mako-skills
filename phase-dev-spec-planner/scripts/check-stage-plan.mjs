@@ -1,7 +1,7 @@
 // Checks a Stage Plan (references/output-template.md) before anyone runs it.
 // Usage: node check-stage-plan.mjs <stage-plan.md> [--for-run] [--json]
 //   --for-run  every stage not yet Complete must have a complete row (phased-automation-runner needs this)
-//   --json     print { ok, errors, warnings, info, stages, codeWriter, externalInterfaces } instead of text;
+//   --json     print { ok, errors, warnings, info, stages, codeWriter, reviewer, externalInterfaces } instead of text;
 //              stages maps each id to { status, dependsOn, scope, consumes, produces }, which
 //              phased-automation-runner uses to decide which stages can run at the same time
 // Prints one line per problem, ERROR or WARN, and exits 1 if any ERROR was found.
@@ -59,6 +59,19 @@ if (cwLines.length) {
     else if (who !== 'antigravity') error('Code writer: models can only be named for antigravity')
     else codeWriter[m[1].toLowerCase()] = m[2]
   }
+}
+
+// --- Reviewer: who reviews and verifies the stages (optional; codex when absent) ----------
+// "Reviewer: codex" keeps the order Codex, then Antigravity, then a Claude agent on another model.
+// "Reviewer: claude" skips Codex and Antigravity (for example both out of quota): every review
+// and verification goes straight to a Claude agent on a different model from the builder's.
+const reviewer = { reviewer: 'codex' }
+const rvLines = text.split(/\r?\n/).map((l) => l.replace(/[*_]/g, '').replace(/^\s*[-+]\s+/, '')).filter((l) => /^\s*reviewer\s*:/i.test(l))
+if (rvLines.length > 1) error('more than one "Reviewer:" line')
+if (rvLines.length) {
+  const who = clean(rvLines[0].replace(/^\s*reviewer\s*:/i, '')).trim().toLowerCase()
+  if (!['claude', 'codex'].includes(who)) error(`Reviewer "${who}" is not codex or claude`)
+  else reviewer.reviewer = who
 }
 
 // --- Global Constraints and External Hard Gates --------------------------------------
@@ -226,6 +239,7 @@ function finish() {
       info: pick('INFO '),
       stages: stageInfo,
       codeWriter,
+      reviewer,
       externalInterfaces: (typeof extTable !== 'undefined' && extTable ? extTable.rows : []).map((r) => ({ name: clean(r.interface ?? ''), change: clean(r['change in this plan'] ?? ''), decision: clean(r.decision ?? '') })),
     }, null, 2))
     process.exit(errors ? 1 : 0)

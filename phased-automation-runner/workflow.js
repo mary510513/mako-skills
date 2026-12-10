@@ -1,6 +1,6 @@
 // Workflow script for phased-automation-runner. Run it with the Workflow tool's scriptPath and
 // args { plan, repo, stages, awaiting, awaitingRulings, history, graph, maxParallel, worktreeRoot,
-// antigravity, fallbackModel, buildModel, lightModel, briefDir, progressFile, scan, scanAhead, specReviewAt,
+// antigravity, reviewer, fallbackModel, buildModel, lightModel, briefDir, progressFile, scan, scanAhead, specReviewAt,
 // maxRejections, buildEffort, lightEffort, briefEffort, verifyEffort }.
 //
 // Every agent names its model, so none inherits the session's (possibly most expensive) one:
@@ -172,7 +172,10 @@ const PROGRESS = String(args.progressFile ?? `${BRIEF_DIR}/progress.log`)
 // built, since the documents change in between and a brief is costly to write twice; 'only' does just that and returns; false skips it.
 const SCAN = args.scan ?? true
 const SCAN_AHEAD = Math.max(1, args.scanAhead ?? 3)
-const VERIFIERS = ['codex', ...(args.antigravity === false ? [] : ['antigravity']), 'claude']
+// reviewer 'claude' (the Stage Plan's "Reviewer: claude", for example when Codex and Antigravity
+// are both out of quota): neither is tried, and the Claude agent on fallbackModel verifies.
+const CLAUDE_ONLY = args.reviewer === 'claude'
+const VERIFIERS = CLAUDE_ONLY ? ['claude'] : ['codex', ...(args.antigravity === false ? [] : ['antigravity']), 'claude']
 
 // ---- Verification, repair, and marking: the same for every stage --------------------------
 
@@ -278,7 +281,7 @@ const viaAntigravity = (stage, commit, rulings, checks, ctx) => agent(
 )
 
 const viaClaude = (stage, commit, rulings, checks, ctx) => agent(
-  `Codex and Antigravity cannot run, so you verify stage ${stage} of ${args.plan} in repo ${args.repo} yourself, as an independent verifier on a different model from the one that built it.\n` +
+  `${CLAUDE_ONLY ? 'The plan names Claude as its reviewer' : 'Codex and Antigravity cannot run'}, so you verify stage ${stage} of ${args.plan} in repo ${args.repo} yourself, as an independent verifier on a different model from the one that built it.\n` +
   `First record \`git rev-parse HEAD\` and \`git status --porcelain=v1 -uall\`. When you are done, record them again: if either differs, return verifier_ok false, failure "worktree_changed", passed false, contracts [], and both listings as the problem, and revert nothing. ` +
   `Otherwise return verifier_ok true and failure "none". ` + LONG_RUN + `\n\n` + verifyTask(stage, commit, rulings, checks, ctx),
   { label: `verify-claude:${stage}`, phase: 'Stages', schema: VERDICT, model: FALLBACK_MODEL, effort: VERIFY_EFFORT },

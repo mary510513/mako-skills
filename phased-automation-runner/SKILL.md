@@ -18,6 +18,8 @@ When Codex cannot run (not logged in, quota, an outage), the run does not stop. 
 
 A verifier that changes the worktree or is invoked wrongly stops the run; only unavailability falls through. Every verdict records who gave it.
 
+**Claude as the reviewer.** When the Stage Plan says `Reviewer: claude` (the user said Codex and Antigravity cannot be used, for example both out of quota), the run tries neither: every verification goes straight to the Claude agent on `fallbackModel`, and `phase-dev-runner` sends its plan review to a Claude subagent the same way. Usually it comes with `Code writer: claude`. These verdicts are the plan's chosen reviewer, not a fallback.
+
 A stage the runner completes in this workflow is committed with status `Awaiting Verification`. Only this workflow moves it to `Complete`, after the verdict passes.
 
 ## When The User Is Needed
@@ -34,7 +36,7 @@ The run resolves everything else itself: merge conflicts, negotiated interfaces,
 | `requirement_conflict`, or a `requirements` gap | What the system must do. |
 | `external_interface` | The change to the external interface, recorded in the Stage Plan's External Interfaces table. |
 | `interface_disputed` | Whether the negotiated interface stands. |
-| No verifier can run: `verifier_unavailable` | Fix Codex or Antigravity (login, quota, model), then rerun. |
+| No verifier can run: `verifier_unavailable` | Fix Codex or Antigravity (login, quota, model), or set `Reviewer: claude` in the Stage Plan, then rerun. |
 | `verifier_worktree_changed`, or an entry with `dirtyWorktree` | What happens to the changed files. |
 | Every stage passed | Whether to merge the plan's branch. Pushing is always the user's. |
 
@@ -42,7 +44,7 @@ Claude handles `verifier_bad_args` and `mark_failed` itself; `not_merged` and `a
 
 ## Limits
 
-Do not run two plans at once in one worktree. Do not skip verification or the final integration stage to save time. Do not change the verifier order (Codex, Antigravity, a Claude agent on another model), use a fallback while the verifier before it can run, or override a verdict; only the spec review of the Rejection Count may set a reported problem aside. No agent inside a run changes a stage contract: a contract problem stops the run, and you settle it between runs. The one exception is a ruling made while merging side-by-side stages (a negotiated interface, or an acceptance criterion corrected against its requirement): it is recorded with the requirement it cites, the verifier checks it, and the user sees it at the end.
+Do not run two plans at once in one worktree. Do not skip verification or the final integration stage to save time. Do not change the verifier order (Codex, Antigravity, a Claude agent on another model), use a fallback while the verifier before it can run, or override a verdict; the only exception is `Reviewer: claude`, which the user sets in the Stage Plan, and which skips Codex and Antigravity altogether; only the spec review of the Rejection Count may set a reported problem aside. No agent inside a run changes a stage contract: a contract problem stops the run, and you settle it between runs. The one exception is a ruling made while merging side-by-side stages (a negotiated interface, or an acceptance criterion corrected against its requirement): it is recorded with the requirement it cites, the verifier checks it, and the user sees it at the end.
 
 Never push; pushing to a remote is the user's responsibility. Never merge anything yourself: stage branches are merged only by the workflow, and never after a stopped run. The plan's branch is merged once, after every stage passes, and only when the user asks. Do not deploy unless asked.
 
@@ -57,6 +59,7 @@ Check all of these before starting. If one fails, tell the user what is wrong an
 - The current branch is the plan's own branch, not the default branch or a branch the user owns, and the worktree is clean. All stages commit to this one branch.
 - The project's validation commands work in this environment, including any database or browser tests the stages rely on.
 - If the checker's `codeWriter.writer` is `antigravity`, run `node ~/.claude/skills/phase-dev-runner/scripts/agy-run.mjs check` with `--review-model` and `--code-model` when it names them. If the check fails, tell the user that Claude will write the code instead and why; this does not stop the run.
+- If the checker's `reviewer.reviewer` is `claude`, skip the Codex check below, pass `reviewer: 'claude'`, and say in the report that Claude reviewed and verified every stage by the plan's choice. Otherwise:
 - Codex is ready: `codex login status` reports logged in. Then run a trivial check through `bash ~/.claude/skills/phase-dev-runner/scripts/codex-check.sh auto <repo> <this skill's codex-verdict.schema.json> <prompt file>`, asking Codex to run `git status` and one validation command, and confirm it exits 0 with JSON, really ran the commands, and leaves the worktree clean. If Codex cannot run, the user is here: tell them why, and start only if they agree to verification by the fallbacks.
 
 When this run continues right after an earlier run of the same plan in this session, whose last stage passed Codex verification, and the only changes since are commits on the plan's branch that touch no build, test, toolchain, or environment file: the Codex trial check and the project's validation commands may be skipped, since that verification ran them. Say in the report which checks were skipped and on what evidence. Every other Preflight check still runs.
@@ -73,7 +76,7 @@ When the checker's `info` lists stages that can run at the same time:
 
 ## Run
 
-Call the Workflow tool with `scriptPath` set to this skill's `workflow.js` (`~/.claude/skills/phased-automation-runner/workflow.js`, as an absolute path) and `args` set to `{ plan, repo, stages, awaiting, awaitingRulings, history, graph, maxParallel, worktreeRoot, antigravity, fallbackModel, buildModel, lightModel, briefDir, progressFile, scan }`, plus the optional ones below. If the tool does not accept the path, copy the file, unchanged, to a path it accepts, again at every start. Run the script unchanged.
+Call the Workflow tool with `scriptPath` set to this skill's `workflow.js` (`~/.claude/skills/phased-automation-runner/workflow.js`, as an absolute path) and `args` set to `{ plan, repo, stages, awaiting, awaitingRulings, history, graph, maxParallel, worktreeRoot, antigravity, reviewer, fallbackModel, buildModel, lightModel, briefDir, progressFile, scan }`, plus the optional ones below. If the tool does not accept the path, copy the file, unchanged, to a path it accepts, again at every start. Run the script unchanged.
 - `plan`, `repo`: the plan path and the repo's absolute path;
 - `stages`: the remaining stage ids in plan order;
 - `awaiting`: an object mapping each `Awaiting Verification` stage id to its contract ids (`{}` when there are none);
@@ -84,6 +87,7 @@ Call the Workflow tool with `scriptPath` set to this skill's `workflow.js` (`~/.
 - `maxParallel`: how many stages may be built at once, `2` unless the user asked otherwise;
 - `worktreeRoot`: a folder beside the repo, not inside it, for the stage worktrees: `<repo's parent>/<repo name>.stages`;
 - `antigravity`: `false` when the checker's `codeWriter.writer` is `claude` (the user said not to use Antigravity), otherwise leave it out;
+- `reviewer`: `'claude'` when the checker's `reviewer.reviewer` is `claude`, otherwise leave it out;
 - `buildModel`: the Claude model alias that builds and repairs stages, merges side-by-side stages, makes rulings, and reviews a spec; `opus` unless the user asked for another. The workflow's agents do not inherit this session's model: every agent names one.
 - `lightModel`: the alias for agents that only relay a Codex or Antigravity verdict, mark a stage `Complete`, or prepare, clean up, or restore worktrees; `haiku` unless the user asked for another.
 - `fallbackModel`: a Claude model alias (`opus`, `sonnet`, `fable`, `haiku`) other than `buildModel`, since the stages are built on that one; `sonnet` unless `buildModel` is Sonnet. It also writes the stage briefs. The script refuses to start when the two are the same.

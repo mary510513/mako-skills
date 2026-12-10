@@ -23,6 +23,10 @@ Do not tell Codex what you expect it to conclude, but do tell it this: a command
 
 ## Availability and fallbacks
 
+**`Reviewer: claude`.** When the Stage Plan has this line (the user said Codex and Antigravity cannot be used, for example both out of quota), skip `codex login status` and every Codex and Antigravity check. Each gate goes straight to a fresh subagent on a different Claude model from yours (the Agent tool's `model`), attended or unattended, given the same prompt Codex would get, recording `git status --porcelain=v1 -uall` before and after. If the subagent cannot start or fails, continue without that gate's review and record it, as in step 2 below. The run record names the subagent's model as the gate's reviewer and says it was the plan's choice, not a fallback.
+
+Otherwise:
+
 Check `codex login status` before marking the stage `In Progress`. If a check fails (exit 3), retry once. Codex is unavailable when it is not logged in or a check fails twice; then each remaining gate of this run goes to the first of these that works:
 
 1. **Antigravity**, unless the Stage Plan says `Code writer: claude` or the user said not to use it. Run `node ~/.claude/skills/phase-dev-runner/scripts/agy-run.mjs verify --cwd "$REPO" --brief <file> --schema ~/.claude/skills/phase-dev-runner/references/codex-review.schema.json`, with the brief (the prompt Codex would get, at most 24,000 characters) written outside the repo, and for Gate B one `--allow "<command>"` per validation command and the full test command, exactly as written. It may run only those and read-only git, and may write no file. A failure (exit 3) twice, or once with `denied` not empty, moves on to the next step.
