@@ -236,7 +236,7 @@ const verifyTask = (stage, commit, rulings, checks, ctx) =>
 
 // How a relay waits for Codex or Antigravity: by asking the run what it is doing, never by a clock.
 const waitRule = (what) =>
-  `   Start it with \`node ${BG_RUN} start --dir <a new folder from mktemp -d> -- <the command>\`; it returns at once. Then run \`node ${BG_RUN} status --dir <that folder>\` (Bash timeout 600000) again and again while it answers state "running"; each call waits up to 9 minutes and shows what ${what} is doing now. ` +
+  `   Never run that command directly, not even once to try it: run only \`node ${BG_RUN} start --dir <a new folder from mktemp -d> -- <that command>\`; it returns at once. Then run \`node ${BG_RUN} status --dir <that folder>\` (Bash timeout 600000) again and again while it answers state "running"; each call waits up to 9 minutes and shows what ${what} is doing now. ` +
   `"running" means it is still working: never treat it as a failure, however long it takes. Wait only this way: no sleep, Monitor, ps, pgrep, or run_in_background. ` +
   `If it answers "stalled" or "overtime", run \`node ${BG_RUN} stop --dir <that folder>\` and return failure "unavailable" with its \`last\` line as the problem. When it answers "finished", \`exit\` is the exit code and the output is in <that folder>/stdout.\n`
 
@@ -250,7 +250,7 @@ const viaCodex = (stage, commit, rulings, checks, ctx) => agent(
   `2. Run: bash ${CODEX_CHECK} auto "${args.repo}" ${CODEX_SCHEMA} <that file>, in the background as below.\n` + waitRule('Codex') +
   `3. Act on the exit code:\n` +
   `   - 0: return Codex's JSON exactly, with verifier_ok true and failure "none". Do not change any field.\n` +
-  `   - 3 (Codex unavailable, failed, or gave no output): retry once. If it fails again, return failure "unavailable".\n` +
+  `   - 3 (Codex unavailable, failed, or gave no output): if the output says a usage limit or quota was hit, do not retry: return failure "unavailable" with a problem that starts with "quota:" and quotes Codex's message. Otherwise retry once; if it fails again, return failure "unavailable".\n` +
   `   - 4 (Codex changed the worktree): do not retry, and do not revert or clean anything. Return failure "worktree_changed".\n` +
   `   - 2 or any other code: do not retry. Return failure "bad_args".\n` +
   failureRule +
@@ -269,6 +269,7 @@ const viaAntigravity = (stage, commit, rulings, checks, ctx) => agent(
   `   - exit 0 and \`changed\` empty: return its \`result\` exactly, with verifier_ok true and failure "none". Do not change any field.\n` +
   `   - \`changed\` not empty (Antigravity changed files): do not retry, revert, or run restore. Return failure "worktree_changed" with the changed files and the snapshot path.\n` +
   `   - exit 3 with \`denied\` not empty (it tried a command outside the list): do not retry. Return failure "unavailable" naming the denied commands.\n` +
+  `   - exit 3 with \`quota\` true: do not retry. Return failure "unavailable" with a problem that starts with "quota:" and quotes its error.\n` +
   `   - exit 3 otherwise: retry once. If it fails again, return failure "unavailable".\n` +
   `   - exit 2 or any other code: do not retry. Return failure "bad_args".\n` +
   failureRule +
@@ -298,6 +299,9 @@ const runChecks = (stage, commit) => agent(
   { label: `checks:${stage}`, phase: 'Stages', schema: CHECKS, model: LIGHT_MODEL, effort: LIGHT_EFFORT },
 )
 
+// A verifier out of quota stays skipped for the rest of this run: retrying it each stage only
+// costs a relay agent and the same answer.
+const outOfQuota = new Set()
 // Try each verifier in turn while the one before it is unavailable. Any other failure (it
 // changed the worktree, or was invoked wrongly) stops at that verifier.
 const verify = async (stage, commit, rulings, ctx) => {
@@ -305,8 +309,10 @@ const verify = async (stage, commit, rulings, ctx) => {
   log(`${stage}: running the validation commands for the verifiers`)
   const checks = await runChecks(stage, commit)
   for (const who of VERIFIERS) {
+    if (outOfQuota.has(who) && who !== 'claude') { skipped.push(`${NAME[who]}: out of quota earlier in this run`); continue }
     const v = await VIA[who](stage, commit, rulings, checks, ctx)
     if (v && (v.verifier_ok || v.failure !== 'unavailable')) return { ...v, verifier: NAME[who], ...(skipped.length ? { fallbackFrom: skipped } : {}), ...(checks?.ok ? { checks: checks.commands } : {}) }
+    if (v && v.problems.some((p) => /^quota:/i.test(p))) { outOfQuota.add(who); log(`${NAME[who]} is out of quota; skipping it for the rest of this run`) }
     skipped.push(`${NAME[who]}: ${v ? v.problems.join('; ') : 'the relay returned no result'}`)
     log(`${stage}: ${NAME[who]} could not verify${who === 'claude' ? '' : ', trying the next verifier'}`)
   }
