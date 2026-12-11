@@ -51,8 +51,8 @@ from diagrams.net), to confirm it opens as an editable diagram.
 
 ## Workflow
 
-1. Read what the diagram must show: the requirement, the design's roles and permissions, and any
-   state machine of the objects involved. Write down the flows before drawing.
+1. Read what the diagram must show: the documents that describe it, the design's roles and
+   permissions, and any state machine of the objects involved. Write down the flows before drawing.
 2. Write the source, one file per diagram, then run the script.
 3. Render the PNG and look at it: crossing or crowded lines, a label hidden by a box, a lane that
    is nearly empty. Fix the source (rows, routes, line breaks), not the SVG.
@@ -62,28 +62,22 @@ from diagrams.net), to confirm it opens as an editable diagram.
 
 ## What makes a diagram right
 
-These come from a user's corrections of earlier diagrams. Check each before you show a diagram.
+Check each before you show a diagram.
 
-- **One flow per diagram.** Split when the steps happen at different times or frequencies (setting
-  up master data once versus every order), or when one diagram needs a note to say which part
-  applies when.
+- **Draw what the sources say.** A diagram shows what the project's documents and its current
+  facts (the code, the data, what the user has said) already describe. When it needs a step, a
+  branch or a role they do not cover, ask the user; do not fill the gap yourself.
+- **One flow per diagram.** Split when the steps happen at different times or frequencies, or
+  when one diagram needs a note to say which part applies when.
 - **The whole flow, exceptions included.** Draw how the finished system works, not what one stage
   or release builds, and do not tag boxes with stages or progress; which stage builds what belongs
   in the plan's stage table.
-- **Only things that exist in the target system.** No legacy artefacts (a paper card the system
-  replaces), no people who are not there (a customer on the shop floor), no step that real practice
-  would not do (changing a drawing in the middle of production).
-- **Each lane does only what its role may do.** When one person sometimes does another role's
-  work, they are given that role; do not put the other role's steps in their lane. Check every
-  step against the design's roles and permissions.
-- **A wait is a decision about what the person does next**, usually ending this task or moving to
-  other work, not a box where they stand and wait for someone else.
+- **Each lane matches its role.** Every step in a lane must be allowed to that role by the design's
+  roles and permissions; list any step that is not to the user.
 - **It matches the design.** Every state change a swimlane implies must exist in the objects' state
   machines, with the same name; list any conflict to the user instead of quietly choosing one.
-- **The user's own words.** Use the terms of the user's domain and documents, not translated
-  software terms; a name that needs explaining needs a better name. A behaviour the diagram adds
-  that nobody asked for (a saved draft, an automatic step) is a question for the user, not a
-  drawing decision.
+- **The documents' own words.** Use the terms of the project's documents and its users, not
+  translated software terms.
 - **Readable at a glance.** Short lines (split rather than shrink), labels on every decision branch,
   and the end of each flow marked as `end` (green).
 
