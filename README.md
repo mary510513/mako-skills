@@ -16,6 +16,7 @@
 | [state-modeling](state-modeling/SKILL.md) | 設計業務物件的狀態機 | 自製 |
 | [database-modeling](database-modeling/SKILL.md) | 資料庫與資料模型設計 | 自製 |
 | [ai-meeting](ai-meeting/SKILL.md) | 讓 Claude、Codex、Antigravity 一起討論 | 自製 |
+| [spec-diagrams](spec-diagrams/SKILL.md) | 用資料畫泳道圖、網站架構圖、頁面流程圖與切版 wireframe | 自製；輸出用 [draw.io](https://www.drawio.com/) 的檔案格式，可以用 draw.io 開啟繼續改 |
 
 標「自製」的開發流程 skill，在 2026-12 整理時比較過 [mattpocock/skills](https://github.com/mattpocock/skills) 和 [obra/superpowers](https://github.com/obra/superpowers) 的做法。兩者都是 MIT 授權，授權全文在 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
 
@@ -26,6 +27,7 @@
 | Claude Code、git、Node.js（目前用 24）、bash | 全部的流程與腳本 | 開發流程 skill 不能用 |
 | Codex CLI（目前用 0.173.0），先執行 `codex login` | 審查計畫、獨立驗證、ai-meeting | 驗證改由 Antigravity，再不行由另一個 Claude 模型做 |
 | Antigravity CLI `agy`（目前用 1.5.25），要先登入 | 寫程式、備援驗證、ai-meeting | 程式改由 Claude 寫 |
+| Python 3、Chrome 或 Edge | spec-diagrams 的腳本與預覽截圖 | 沒有瀏覽器時只能產生 SVG，不能截圖檢查 |
 | PowerShell 7（`pwsh`） | ai-meeting 的腳本；專案自己的 `.ps1` 腳本 | ai-meeting 不能問 Codex 和 Antigravity |
 
 Codex 和 Antigravity 都不能用時（例如額度用完），在 Stage Plan 寫 `Reviewer: claude` 和 `Code writer: claude`：計畫審查、diff 審查和每個階段的獨立驗證，都直接交給另一個 Claude 模型，不再先試 Codex 和 Antigravity；程式由 Claude 寫。

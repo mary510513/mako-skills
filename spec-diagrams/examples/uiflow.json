@@ -1,0 +1,9 @@
+{
+  "title": "新增訂單",
+  "columns": [
+    [{"id": "L", "kind": "page", "title": "訂單清單", "sub": "選單：訂單", "lines": ["單號、客戶、數量、狀態"], "actions": [{"label": "新增訂單", "to": "N"}]}],
+    [{"id": "N", "kind": "page", "title": "新增訂單", "lines": ["客戶、數量、交期"], "actions": [{"label": "儲存", "to": ["OK", "ERR"]}, {"label": "取消", "note": "回訂單清單"}]}],
+    [{"id": "OK", "kind": "result", "title": "已儲存", "actions": [{"label": "回清單", "note": "回訂單清單"}]},
+     {"id": "ERR", "kind": "dialog", "title": "欄位有錯", "sub": "存檔失敗時", "warn": true, "lines": ["焦點移到第一個錯的欄位"]}]
+  ]
+}

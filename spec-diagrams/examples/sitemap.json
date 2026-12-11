@@ -1,0 +1,11 @@
+{
+  "title": "網站架構圖",
+  "root": {"title": "登入", "note": "/login"},
+  "entries": [
+    {"title": "前台", "note": "客戶帳號", "columns": [{"pages": [{"title": "首頁", "path": "/"}, {"title": "訂單查詢", "path": "/orders"}, {"title": "單張訂單", "path": "/orders/{id}", "child": true}]}]},
+    {"title": "後台", "note": "員工帳號，依權限出現", "columns": [
+      {"group": "訂單", "pages": [{"title": "訂單清單", "path": "/admin/orders"}, {"title": "出貨", "path": "/admin/ship"}]},
+      {"group": "設定", "pages": [{"title": "帳號", "path": "/admin/users"}]}
+    ]}
+  ]
+}
