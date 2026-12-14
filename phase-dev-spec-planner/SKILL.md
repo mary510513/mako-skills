@@ -12,12 +12,13 @@ A **phase** is a delivery scope the user names: MVP, Phase 1, an admin module. A
 ## Quick Workflow
 
 1. Identify the target phase. If the source has several phases and the user did not name one, ask before drafting. If the phase is not yet divided into stages, divide it and write the Stage Plan (see Stage Division).
-2. Inspect the PRD, requirements, conversation context, database design, schema files, or codebase artifacts that define the work.
-3. Filter source material down to the requested phase, and resolve the state model of every stateful object it touches (see State Models).
-4. Load only the relevant references from the routing table.
-5. Produce the phase-scoped development specification first.
-6. Produce the implementation plan and task breakdown after the specification.
-7. Clearly separate confirmed requirements, assumptions, out-of-scope items, risks, and open questions.
+2. Decide whether the phase needs a master plan: when its flows fall into two or more groups that change different business data, split it into sub-plans as `references/master-plan.md` says, show the user the split, and write only the master plan and the next sub-plan. When writing the next sub-plan of an existing master plan, first update the master plan as that reference says.
+3. Inspect the PRD, requirements, conversation context, database design, schema files, or codebase artifacts that define the work.
+4. Filter source material down to the requested phase, and resolve the state model of every stateful object it touches (see State Models).
+5. Load only the relevant references from the routing table.
+6. Produce the phase-scoped development specification first.
+7. Produce the implementation plan and task breakdown after the specification.
+8. Clearly separate confirmed requirements, assumptions, out-of-scope items, risks, and open questions.
 
 ## Non-Negotiable Rules
 
@@ -85,7 +86,7 @@ Stages that use an external interface write it as `external: <name>` in Consumes
 
 ## Routing Table
 
-Always read `references/phase-scoping.md` first for substantial phase work. For full PRD-to-plan work, read these from `references/` in order: `phase-scoping.md`; `frontend-spec.md` (pages, routes, components, forms, validation states, flows, client state); `backend-spec.md` (APIs, business rules, auth and permissions, validation, errors, jobs, integrations); `data-mapping.md` when database, schema, persistence, or data fields are involved; `implementation-plan.md` (build order, tasks, acceptance, tests, risks); `output-template.md` (Stage Plan, full and compact Phase Spec). For a narrow request, read only the matching file, for example only `data-mapping.md` to check whether a schema supports the phase.
+Always read `references/phase-scoping.md` first for substantial phase work, and `references/master-plan.md` when the phase may need splitting or already has a master plan. For full PRD-to-plan work, read these from `references/` in order: `phase-scoping.md`; `frontend-spec.md` (pages, routes, components, forms, validation states, flows, client state); `backend-spec.md` (APIs, business rules, auth and permissions, validation, errors, jobs, integrations); `data-mapping.md` when database, schema, persistence, or data fields are involved; `implementation-plan.md` (build order, tasks, acceptance, tests, risks); `output-template.md` (Stage Plan, full and compact Phase Spec). For a narrow request, read only the matching file, for example only `data-mapping.md` to check whether a schema supports the phase.
 
 ## Inputs To Inspect
 

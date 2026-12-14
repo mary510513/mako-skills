@@ -1,7 +1,7 @@
 // Checks a Stage Plan (references/output-template.md) before anyone runs it.
 // Usage: node check-stage-plan.mjs <stage-plan.md> [--for-run] [--json]
 //   --for-run  every stage not yet Complete must have a complete row (phased-automation-runner needs this)
-//   --json     print { ok, errors, warnings, info, stages, codeWriter, reviewer, externalInterfaces } instead of text;
+//   --json     print { ok, errors, warnings, info, stages, codeWriter, reviewer, masterPlan, externalInterfaces } instead of text;
 //              stages maps each id to { status, dependsOn, scope, consumes, produces }, which
 //              phased-automation-runner uses to decide which stages can run at the same time
 // Prints one line per problem, ERROR or WARN, and exits 1 if any ERROR was found.
@@ -42,6 +42,16 @@ function table(heading) {
 }
 const list = (cell) => clean(cell).split(/;|<br\s*\/?>/i).map((s) => s.trim()).filter((s) => s && !isEmpty(s))
 const ids = (cell) => clean(cell).split(/[,;\s]+/).map((s) => s.trim()).filter((s) => s && !isEmpty(s))
+
+// --- Master plan: the master plan this plan is a sub-plan of (optional) --------------------
+const mpLines = text.split(/\r?\n/).map((l) => l.replace(/[*_]/g, '').replace(/^\s*[-+]\s+/, '')).filter((l) => /^\s*master plan\s*:/i.test(l))
+let masterPlan = null
+if (mpLines.length > 1) error('more than one "Master plan:" line')
+if (mpLines.length) {
+  const p = clean(mpLines[0].replace(/^\s*master plan\s*:/i, '')).replace(/^\[.*?\]\((.*)\)$/, '$1')
+  masterPlan = isAbsolute(p) ? p : [resolve(dirname(file), p), resolve(p)].find(existsSync) ?? resolve(dirname(file), p)
+  if (!existsSync(masterPlan)) error(`Master plan file not found: ${p}`)
+}
 
 // --- Code writer: who writes the stages' code (optional; antigravity when absent) ----------
 // "Code writer: claude" or "Code writer: antigravity[; review: <model id>][; code: <model id>]"
@@ -240,6 +250,7 @@ function finish() {
       stages: stageInfo,
       codeWriter,
       reviewer,
+      masterPlan,
       externalInterfaces: (typeof extTable !== 'undefined' && extTable ? extTable.rows : []).map((r) => ({ name: clean(r.interface ?? ''), change: clean(r['change in this plan'] ?? ''), decision: clean(r.decision ?? '') })),
     }, null, 2))
     process.exit(errors ? 1 : 0)

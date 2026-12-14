@@ -11,6 +11,7 @@ This skill writes two documents per phase:
 # [Phase Name] Stage Plan
 
 Phase Spec: [path]
+Master plan: [path]
 Code writer: antigravity
 Reviewer: codex
 
@@ -30,6 +31,8 @@ Reviewer: codex
 | Stage | Status | Goal (what can be demonstrated) | Depends On | Spec | Allowed Scope (files/modules when known) | Exclusions | Consumes | Produces | Acceptance IDs | Hard Gates | Validation Commands |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 ```
+
+Master plan: only in a sub-plan of a master plan (see `master-plan.md`); leave the line out otherwise.
 
 Code writer: who writes the stages' code. `antigravity` (the default, also when the line is missing): Claude writes the tests and directs Antigravity to write the code (see `phase-dev-runner`'s `references/antigravity-coding.md`). Write `claude` only when the user says not to use Antigravity. Other models than the defaults can be named: `antigravity; review: <model id>; code: <model id>`.
 
