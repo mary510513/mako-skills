@@ -1,7 +1,6 @@
 ---
 name: phase-dev-runner
-description: Run, continue, or repair one stage of a staged plan, with Codex reviewing the plan and the diff, then commit it. For a whole plan, use phased-automation-runner.
-disable-model-invocation: true
+description: Run, continue, or repair one stage of a staged plan, with Codex reviewing the plan and the diff, then commit it. For a whole plan, use phased-automation-runner. Use only when the user asks to run, continue, or repair a stage; never start it on your own judgment.
 ---
 
 # Phase Dev Runner

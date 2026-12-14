@@ -1,7 +1,6 @@
 ---
 name: phased-automation-runner
-description: Run a whole staged plan automatically with the Workflow tool, in dependency order, independent stages side by side, each verified independently (Codex, or a fallback when it cannot run), ending with integration and regression testing. Not for a single stage; use phase-dev-runner for that.
-disable-model-invocation: true
+description: Run a whole staged plan automatically with the Workflow tool, in dependency order, independent stages side by side, each verified independently (Codex, or a fallback when it cannot run), ending with integration and regression testing. Not for a single stage; use phase-dev-runner for that. Use only when the user asks to run a whole plan or its remaining stages (for example "run the rest with phased-automation-runner"); never start it on your own judgment.
 ---
 
 # Phased Automation Runner
