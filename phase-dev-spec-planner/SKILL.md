@@ -44,7 +44,7 @@ Stages run side by side only when their Allowed Scope does not overlap; the chec
 
 A wide mechanical change, such as renaming a column used everywhere, cannot land as one working slice. Sequence it instead as expand (add the new form beside the old), migrate (move the callers over in batches, one stage per batch), and contract (remove the old form once nothing uses it).
 
-The last stage is always integration: test the phase's stages together end to end, and confirm that features the plan did not change still work. It has acceptance criteria of its own, one per end-to-end flow and one per unchanged feature it re-checks; it does not reuse earlier stages' ids.
+The last stage is always integration: test the phase's stages together end to end, and confirm that features the plan did not change still work. Its Validation Commands include the project's full test command; no other stage's do, since the full suite runs only before the first stage (the baseline) and in the last. It has acceptance criteria of its own, one per end-to-end flow and one per unchanged feature it re-checks; it does not reuse earlier stages' ids.
 
 Preparatory refactoring, expand-migrate-contract batches, and the integration stage are the only stages that are not vertical slices.
 

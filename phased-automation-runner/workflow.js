@@ -151,6 +151,10 @@ const CHECKED = {
 
 const awaiting = args.awaiting ?? {}
 const graph = args.graph ?? null
+// The full test suite runs only before the plan's first stage (the builder records that baseline in
+// its run record) and in the plan's last stage; every other stage runs the tests of what it changed.
+const PLAN_LAST = graph ? Object.keys(graph).at(-1) : args.stages[args.stages.length - 1]
+const fullHere = (stage) => stage === PLAN_LAST
 const root = String(args.worktreeRoot ?? '').replace(/[\\/]+$/, '')
 const LEDGER = `${args.plan.replace(/\.md$/i, '')}-rulings.md`
 let width = graph && root ? Math.max(1, args.maxParallel ?? 2) : 1
@@ -205,16 +209,17 @@ const verifyTask = (stage, commit, rulings, checks, ctx) =>
   CONDITIONS +
   `A value the spec marks as the user's to decide must not be invented by the stage: that is a problem. A style or technical value the spec merely leaves open is the builder's to choose and record in the run record. ` +
   (checks && checks.ok
-    ? `The workflow itself (not the agent that built the stage) has just run the stage's validation commands and the project's full test command in this repo at this commit, one at a time. Their results: ${JSON.stringify(checks.commands)}. ` +
+    ? `The workflow itself (not the agent that built the stage) has just run the stage's validation commands${fullHere(stage) ? " and the project's full test command" : ''} in this repo at this commit, one at a time. Their results: ${JSON.stringify(checks.commands)}. ` +
       `Each log holds the command's full output: start from these logs, reading the ones you need. ` +
       `Whenever a contract needs evidence the logs do not give, or a log looks doubtful (a skipped test, a cached result, output that does not match the code), run the part of the validation that settles it yourself: ` +
       `a test package or a single test, one gate or check script, one e2e spec, as many as you need, one at a time, in this repo. ` +
       `Do not rerun the whole suite only to repeat what a log already shows, and do not copy the repo elsewhere. ` +
-      `A failure the run record lists in its baseline (present before the stage) is not this stage's problem; any other failure in these logs is, unless the test is unstable. ` +
+      `A failure in the plan baseline (in the first stage's run record: present before the plan) is not this stage's problem; any other failure in these logs is, unless the test is unstable. ` +
       `A command listed twice failed and was run once more, unchanged. ` + UNSTABLE
     : `Re-run the validation yourself, using the project's own toolchain (for example \`uv run\`, not bare \`python\`) through its entry scripts or after loading the environment they load. ` +
       `Run heavy commands (full test suite, full check script, builds) one at a time, never two at once: a lock conflict or timeout from overlapping runs is not a stage failure; rerun it alone. ` +
-      `Run the project's full test command too. A failure the run record lists in its baseline (present before the stage) is not this stage's problem; any other failure is, unless the test is unstable: run a command that failed once more before you judge it. ` + UNSTABLE) +
+      (fullHere(stage) ? `Run the project's full test command too. ` : `Run the tests of the parts the stage changed and of the parts that use them, but not the project's full test command: it runs only in the plan's last stage. `) +
+      `A failure in the plan baseline (in the first stage's run record: present before the plan) is not this stage's problem; any other failure is, unless the test is unstable: run a command that failed once more before you judge it. ` + UNSTABLE) +
   `A "command not found" or exit 49 from the Windows Store python alias means you used the wrong invocation: fix it and rerun; it is not a test result. ` +
   `A command that fails only because of your sandbox (access denied to a named pipe, a path, or a process it starts, as pwsh or node can hit) is not a test result and not missing evidence: ask for approval to run it outside the sandbox and run it again. ` +
   `Do not modify, create, or delete any file in the repo, and do not commit. ` +
@@ -222,7 +227,7 @@ const verifyTask = (stage, commit, rulings, checks, ctx) =>
   `Judge every acceptance contract of the stage, each exactly once, against real evidence: pass only if the evidence proves it; not_run if you could not get evidence; fail if it contradicts; not_applicable only with the reason as evidence. ` +
   `When a contract has several clauses (a condition, a source it must come from, a limit), give evidence for each clause; a gate or test passing proves only what that gate or test checks, so read what it checks before citing it. A clause of a contract that the run record moves to an observation or a follow-up is not met: judge the contract fail, unless a review ruling below excludes it. ` +
   `The stage's status is expected to read \`Awaiting Verification\` (in the plan's own spelling): it moves to Complete only after this verification, so that status is not a problem. ` +
-  `Report as a problem: no stage commit, a run record that is missing or does not state what was done and how it was validated, a full-suite failure that is neither in the baseline nor unstable, or a dirty worktree. ` +
+  `Report as a problem: no stage commit, a run record that is missing or does not state what was done and how it was validated, a test failure that is neither in the plan baseline nor unstable, or a dirty worktree. ` +
   (rulings && rulings.length
     ? `This stage was built beside other stages and merged into the plan's branch with these rulings: ${JSON.stringify(rulings)}. ` +
       `Check each against the requirement text it cites, and report as a problem any ruling the requirement does not support. `
@@ -265,7 +270,7 @@ const viaCodex = (stage, commit, rulings, checks, ctx) => agent(
 // test command, and read-only git. It may not write files.
 const viaAntigravity = (stage, commit, rulings, checks, ctx) => agent(
   `Codex cannot run, so Antigravity verifies stage ${stage} of ${args.plan} in repo ${args.repo} instead. You relay its verdict; you do not judge the stage or run its tests yourself.\n` +
-  `1. Find the commands it may run, exactly as the project writes them: the stage's Validation Commands (its Stage Plan row) and the project's full test command (its instruction files, AGENTS.md or CLAUDE.md). Run none of them.\n` +
+  `1. Find the commands it may run, exactly as the project writes them: the stage's Validation Commands (its Stage Plan row)${fullHere(stage) ? " and the project's full test command (its instruction files, AGENTS.md or CLAUDE.md)" : ''}. Run none of them.\n` +
   `2. Write the task below to a new file from mktemp (outside the repo).\n` +
   `3. Run: node ${AGY_RUN} verify --cwd "${args.repo}" --brief <that file> --schema ${CODEX_SCHEMA} --allow "<command>" (one --allow per command), in the background as below.\n` + waitRule('Antigravity') +
   `4. Act on the result:\n` +
@@ -292,7 +297,7 @@ const NAME = { codex: 'Codex', antigravity: 'Antigravity', claude: `Claude (${FA
 
 const runChecks = (stage, commit) => agent(
   `In repo ${args.repo}, run the validation of stage ${stage} of ${args.plan}${commit ? ` at commit ${commit}` : ''} so independent verifiers can read the results instead of each running them. You judge nothing.\n` +
-  `1. Find the commands, exactly as the project writes them: the stage's Validation Commands (its Stage Plan row) and the project's full test command (its instruction files, AGENTS.md or CLAUDE.md). Use the project's entry scripts or load the environment they load.\n` +
+  `1. Find the commands, exactly as the project writes them: the stage's Validation Commands (its Stage Plan row)${fullHere(stage) ? " and the project's full test command (its instruction files, AGENTS.md or CLAUDE.md)" : ", without the project's full test command even if the row lists it (the full suite runs only in the plan's last stage)"}. Use the project's entry scripts or load the environment they load.\n` +
   `2. Run them one at a time, never two at once. For each, start it with \`node ${BG_RUN} start --dir ${BRIEF_DIR}/checks/${stage}-<n> -- <shell> -c "cd <repo> && <command>"\` (a new n each time; the shell the project's scripts need, bash or pwsh), ` +
   `then run \`node ${BG_RUN} status --dir <that folder> --stall 30\` (Bash timeout 600000) again and again while it answers "running". Wait only this way: no sleep, Monitor, ps, pgrep, or run_in_background. ` +
   `If it answers "stalled" or "overtime", run \`node ${BG_RUN} stop --dir <that folder>\` and record exit "stalled". ` +
@@ -344,13 +349,8 @@ const gaps = (v, expected) => {
 }
 const accepted = (v, expected) => Boolean(v) && v.verifier_ok && v.passed && gaps(v, expected).length === 0
 
-const BASELINE = `${BRIEF_DIR}/baseline.json`
 const markComplete = (stage, commit, verifier, checks, followups) => agent(
   `In repo ${args.repo}, stage ${stage} of ${args.plan} passed independent verification by ${verifier}${commit ? ` at commit ${commit}` : ''}. ` +
-  (checks
-    ? `First, so the next stage need not rerun the full test suite for its baseline, write ${BASELINE} (outside the repo; delete an old one with \`rm\` first, without reading it) with one Write call holding exactly this JSON, where <commit> is ${commit ? commit : 'the output of `git rev-parse HEAD` before you commit anything'}: ` +
-      JSON.stringify({ stage, commit: '<commit>', commands: checks.filter((c, i) => !checks.slice(i + 1).some(later => later.command === c.command)).map(({ command, exit, log }) => ({ command, exit, log })) }) + '. Then: '
-    : `First delete ${BASELINE} if it exists (\`rm -f\`). Then: `) +
   `Change that stage's status in the plan from \`Awaiting Verification\` to \`Complete\`, spelled exactly as the plan itself defines its statuses (for example lowercase), everywhere the plan states this stage's status (its Stage Plan cell and any status line in its stage record); one edit per place, not a rewrite of the file. If the stage's run record exists, append one line to it saying it was independently verified by ${verifier}${commit ? ` at ${commit}` : ''}. ` +
   (followups.length
     ? `Also append these follow-ups, each as one line starting with the stage id, to the plan's Follow-ups section (create it at the end of the plan, titled in the plan's language, if there is none; write one line for several that say the same thing, and skip one already listed): ${JSON.stringify(followups)}. `
@@ -391,8 +391,7 @@ const briefPath = (stage) => `${BRIEF_DIR}/${safe(stage)}.md`
 const briefNote = (stage) =>
   `The user started this run through phased-automation-runner, which is the user's start of phase-dev-runner: follow it. ` +
   `Your progress file is ${PROGRESS} (see the runner's Progress Line section). ` +
-  `An independent verification runs after you, with its own run of the validation commands and the full test command, and it also reviews your diff: skip Codex Gate B (see the runner's Coordinator Runs section). ` +
-  `Baseline: ${BASELINE}, if it exists, holds the full test command's results from the last stage's verification (its commit, and each command's exit and log path); use it as the runner's Coordinator Runs section says. ` +
+  `An independent verification runs after you, with its own run of the validation commands, and it also reviews your diff: skip Codex Gate B (see the runner's Coordinator Runs section). ` +
   `Its stage brief is ${briefPath(stage)}: read it first and use it in place of reading whole design documents. ` +
   `The plan, the stage's Phase Spec section, and the documents they cite stay the authority: when the brief is missing, unclear, or seems to disagree with them, read the source lines it points to (never a whole document of more than 300 lines). `
 const briefed = new Set()
@@ -652,7 +651,7 @@ const start = (wt) => wt
   ? `Check that ${args.repo} is on the plan's own branch with a clean worktree (if not, return failed). Then bring the stage in with exactly \`git merge --no-ff --no-commit ${wt.branch}\`, and no other command (no pull, rebase, or cherry-pick). ` +
     `If that command is denied permission, return merge_denied. Once the merge has started, if you return anything but merged, run \`git merge --abort\` first.`
   : `The stage is already merged into the plan's branch in ${args.repo}; work there, in new commits. If you return anything but merged, first restore every file you changed so the worktree is clean.`
-const fullTests = `Run the project's full test command. ${LONG_RUN}A failure listed in the baseline of the merged stages' run records is not caused by the merge; fix every other failure.`
+const fullTests = `Run the Validation Commands of every merged stage and the tests of the parts the merge changed (not the project's full test command: it runs only in the plan's last stage). ${LONG_RUN}A failure in the plan baseline (in the first stage's run record) is not caused by the merge; fix every other failure.`
 const others = (stage, batch) => batch.filter((s) => s !== stage).join(', ')
 
 const integrate = (stage, wt, built, merged, batch) => agent(

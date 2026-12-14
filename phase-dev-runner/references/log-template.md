@@ -62,10 +62,12 @@ Use this template for every staged development run when the source workflow expe
 
 ## Validation
 
-- Baseline (full test command on the unchanged code) and its failures:
+- Plan baseline (first stage only: the full test command before the plan) and its failures:
+- Existing tests of the changed parts, and the expected results changed before the code:
 - Regression tests written first, with their failing output before the fix:
 - Commands run and results:
-- Full test command after implementation: new failures (none allowed) / baseline failures still present:
+- Tests of the changed parts and the parts that use them, and quick checks, after implementation:
+- Full test command (last stage only): new failures (none allowed) / plan baseline failures still present:
 
 ## Acceptance Contract Matrix
 

@@ -52,7 +52,7 @@ Every stage has a row in the Stage Plan (`output-template.md`). `phase-dev-runne
 - Interfaces: what the stage consumes from earlier stages and what it produces for later ones, by exact name (function or method signatures, endpoints, tables and columns, events). A stage's implementer sees only its own stage; this is how it learns the names its neighbours use. A produced interface that later stages rely on gets an acceptance criterion, so a mismatch fails the stage.
 - Acceptance ids: the stage's own criteria plus every applicable Global Constraint id.
 - External hard-gate ids, from the Stage Plan's External Hard Gates table: conditions outside the code (a service account, a vendor API, a data handoff) without which the stage cannot finish.
-- Validation commands: the project's real commands. If you cannot find them, ask; a stage cannot run without them.
+- Validation commands: the project's real commands. If you cannot find them, ask; a stage cannot run without them. A stage lists the tests of the parts it changes and of the parts that use them, never the project's full test command: the full suite runs only before the plan's first stage (its baseline) and in its last stage, which lists it.
 
 Before finalizing, check the interfaces across stages: every name a stage consumes is produced by an earlier stage with the same name and shape.
 
